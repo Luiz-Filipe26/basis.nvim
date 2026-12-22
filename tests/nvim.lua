@@ -160,7 +160,8 @@ local function test_editor()
 end
 
 local function test_async()
-    local calls, request = 0
+    local calls = 0
+    local request
     request = basis.create_coalesced_schedule_request(function()
         calls = calls + 1
         if calls == 1 then
