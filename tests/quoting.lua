@@ -1,5 +1,6 @@
 vim.opt.runtimepath:prepend(vim.uv.cwd())
 local core = require("basis.core")
+local filesystem = require("basis.filesystem")
 local windows = vim.fn.has("win32") == 1
 local root = assert(vim.uv.fs_mkdtemp(vim.fn.tempname() .. "-XXXXXX"))
 local ok, issue = xpcall(function()
@@ -49,11 +50,11 @@ local ok, issue = xpcall(function()
     if windows then
         for _, script in ipairs({ "quote.cmd", "quote.bat" }) do
             local content = table.concat({ "@echo off", "setlocal DisableDelayedExpansion", command, "" }, "\r\n")
-            assert(core.create_file_exclusively(vim.fs.joinpath(root, script), content))
+            assert(filesystem.create_file_exclusively(vim.fs.joinpath(root, script), content))
             check(script)
         end
     else
-        assert(core.create_file_exclusively(vim.fs.joinpath(root, "quote.sh"), "#!/bin/sh\nexec " .. command .. "\n"))
+        assert(filesystem.create_file_exclusively(vim.fs.joinpath(root, "quote.sh"), "#!/bin/sh\nexec " .. command .. "\n"))
         check("quote.sh")
     end
 end, debug.traceback)

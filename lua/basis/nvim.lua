@@ -1,4 +1,5 @@
 local core = require("basis.core")
+local filesystem = require("basis.filesystem")
 local uv = vim.uv
 local LSP_STOP_TIMEOUT_MS = 5000
 local LSP_STOP_POLL_MS = 50
@@ -142,7 +143,7 @@ M = {
     ---@return vim.quickfix.entry[]? items
     ---@return string? error
     parse_quickfix_lines = function(lines, directory, errorformat)
-        if directory:find("[\r\n%z]") or not core.resolve_absolute_path("", directory) then
+        if directory:find("[\r\n%z]") or not filesystem.resolve_absolute_path("", directory) then
             return nil, "Quickfix directory must be absolute and fit in one line"
         end
         local input = vim.list_extend({ "BasisQuickfixRoot: " .. directory }, lines)

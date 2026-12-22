@@ -4,14 +4,15 @@ Basis is a Neovim infrastructure library for plugin and configuration authors. I
 
 ## Installation
 
-Add this repository to Neovim's runtimepath with your plugin manager or a native package. Basis requires Neovim 0.11.0 or newer and has no plugin dependencies. Require either module directly.
+Add this repository to Neovim's runtimepath with your plugin manager or a native package. Basis requires Neovim 0.11.0 or newer and has no plugin dependencies. Require the modules you need directly.
 
 ```lua
 local core = require("basis.core")
+local filesystem = require("basis.filesystem")
 local editor = require("basis.nvim")
 ```
 
-`basis.core` provides general-purpose operations for collections, text, visual layout, paths, and files. `basis.nvim` works with the editor and its services, including buffers, windows, input, scheduling, quickfix, and LSP. Both modules run in Neovim.
+`basis.core` provides general-purpose operations for collections, text, and visual layout. `basis.filesystem` works with paths, directory entries, and file publication. `basis.nvim` works with the editor and its services, including buffers, windows, input, scheduling, quickfix, and LSP.
 
 ## Conventions
 
@@ -48,9 +49,9 @@ marks:highlight(buffer, {
 Publish raw bytes while leaving existing destinations intact.
 
 ```lua
-local core = require("basis.core")
-local path = assert(core.resolve_absolute_path("build.sh", "/home/me/project"))
-local ok, issue = core.create_file_exclusively(path, "#!/bin/sh\nprintf '%s\\n' ready\n", { mode = 493 })
+local filesystem = require("basis.filesystem")
+local path = assert(filesystem.resolve_absolute_path("build.sh", "/home/me/project"))
+local ok, issue = filesystem.create_file_exclusively(path, "#!/bin/sh\nprintf '%s\\n' ready\n", { mode = 493 })
 if not ok then
     local code = issue:match("^([A-Z][A-Z0-9_]*):")
     -- Handle the collision or other failure in the caller.
@@ -88,7 +89,20 @@ Quoting returns script text. To launch a process from Neovim, pass an argument l
 | --- | --- |
 | `generate_random_id()` | Return 32 lowercase hex digits from 16 bytes of libuv randomness, or an error on entropy failure. |
 
-#### Filesystem and paths
+#### Text layout
+
+| Operation | Contract |
+| --- | --- |
+| `abbreviate_text(text, max_width, prefix?)` | Fit a line from screen column zero, preserving the prefix and adding an ellipsis when needed. Returns `nil` if the prefix and ellipsis cannot fit. Cuts at Neovim character boundaries with combining marks grouped. |
+| `pad_right(text, width, fill?)` | Pad with a one-cell character. Text already at or over the width is kept as supplied. |
+| `format_aligned_columns(rows, options?)` | Align starting columns across ragged rows, using `separator` and `indent`. Uses actual cell starts to measure tabs and leaves the final cell of each row unpadded. |
+| `wrap_items(items, width, separator)` | Pack whole items by screen width. An item wider than the bound occupies its own line intact. |
+| `find_text_layout_item(layout, index)` | Look up an original one-based item index and return `{ row, span }`. An index beyond the layout returns `nil`. |
+| `get_max_display_width(lines)` | Find the largest width across lines, measuring each from column zero. |
+
+Layout producers return `{ lines, items }`, where `items[row][index]` records `text`, `start_column`, and `end_column`. Text passed to the layout and abbreviation functions must be single-line. Width and offset measurements use Neovim's character and screen model, with the current tab and width settings.
+
+### `basis.filesystem`
 
 | Operation | Contract |
 | --- | --- |
@@ -107,19 +121,6 @@ On Windows, resolved paths and glob results use forward slashes. Completion pres
 Publication takes an absolute destination whose parent already exists. The new entry is staged in a temporary directory under that parent. Replacement uses rename, and exclusive creation links the staged file to the destination. A replaced symlink's target is left intact. Relative symlink targets are stored as supplied and interpreted relative to the final destination's parent. Existing directories and incompatible entries produce an error. Replacement checks the destination type before staging. Callers coordinating competing publishers need their own synchronization if that type must remain unchanged until rename.
 
 Files are created with permission bits `0666` subject to umask, or with the supplied numeric `mode` applied explicitly. The replacement is a new entry with new metadata. Permissions on Windows are subject to host and filesystem semantics. Publication attempts cleanup even after a write or rename failure. If cleanup itself fails after publication, the returned error indicates that the destination may already contain the new entry. Publication avoids exposing partially written content. It does not sync file data or directories to storage. Hard links and symlinks depend on filesystem and host permissions.
-
-#### Text layout
-
-| Operation | Contract |
-| --- | --- |
-| `abbreviate_text(text, max_width, prefix?)` | Fit a line from screen column zero, preserving the prefix and adding an ellipsis when needed. Returns `nil` if the prefix and ellipsis cannot fit. Cuts at Neovim character boundaries with combining marks grouped. |
-| `pad_right(text, width, fill?)` | Pad with a one-cell character. Text already at or over the width is kept as supplied. |
-| `format_aligned_columns(rows, options?)` | Align starting columns across ragged rows, using `separator` and `indent`. Uses actual cell starts to measure tabs and leaves the final cell of each row unpadded. |
-| `wrap_items(items, width, separator)` | Pack whole items by screen width. An item wider than the bound occupies its own line intact. |
-| `find_text_layout_item(layout, index)` | Look up an original one-based item index and return `{ row, span }`. An index beyond the layout returns `nil`. |
-| `get_max_display_width(lines)` | Find the largest width across lines, measuring each from column zero. |
-
-Layout producers return `{ lines, items }`, where `items[row][index]` records `text`, `start_column`, and `end_column`. Text passed to the layout and abbreviation functions must be single-line. Width and offset measurements use Neovim's character and screen model, with the current tab and width settings.
 
 ### `basis.nvim`
 
@@ -181,6 +182,7 @@ Run from the repository root. The embedded input test uses Python with `pynvim`.
 
 ```sh
 nvim --headless -u NONE -i NONE -n -l tests/core.lua
+nvim --headless -u NONE -i NONE -n -l tests/filesystem.lua
 nvim --headless -u NONE -i NONE -n -l tests/nvim.lua
 nvim --headless -u NONE -i NONE -n -l tests/lsp.lua
 nvim --headless -u NONE -i NONE -n -l tests/quoting.lua
