@@ -4,7 +4,7 @@ local FILE_MODE = tonumber("666", 8)
 
 ---@class BasisPathCandidate
 ---@field name string Entry basename.
----@field path string Completed input in the caller's notation, with a trailing separator for directories.
+---@field path string Completed input in the caller's notation. Traversable entries end in a separator, except "." and "..".
 ---@field kind string libuv file type, following readable symlinks.
 
 ---@class BasisPathCandidateOptions
@@ -118,6 +118,7 @@ M = {
     end,
 
     ---List entries matching the final partial segment. Preserve the typed separator style.
+    ---A final "." or ".." prefix also matches those directory paths when the requested kind allows them.
     ---Matches case-insensitively on Windows. Missing directories yield an empty list.
     ---@param prefix string
     ---@param base string Absolute base directory.
@@ -145,6 +146,21 @@ M = {
         local match_prefix = P.get_path_comparison_key(partial)
         local show_hidden = (options and options.include_hidden) or partial:sub(1, 1) == "."
         local kind = options and options.kind
+
+        if (partial == "." or partial == "..") and (not kind or kind == "directory") then
+            for _, name in ipairs({ ".", ".." }) do
+                if vim.startswith(name, partial) then
+                    local path = directory .. name
+                    local stat, stat_issue = M.get_path_info(path, base)
+                    if stat_issue then
+                        return nil, stat_issue
+                    end
+                    if stat and stat.type == "directory" then
+                        candidates[#candidates + 1] = { name = name, path = path, kind = "directory" }
+                    end
+                end
+            end
+        end
 
         while true do
             local name, entry_type, scan_code = uv.fs_scandir_next(scan)

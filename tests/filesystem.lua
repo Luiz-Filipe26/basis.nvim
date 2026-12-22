@@ -82,7 +82,22 @@ local function test_files(root)
         { "main.c", "sub" }
     )
     equal(candidates[2].path, windows and "sub\\" or "sub/")
-    equal(#assert(filesystem.find_path_candidates(".", base)), 1)
+    equal(assert(filesystem.find_path_candidates(".", base)), {
+        { name = ".", path = ".", kind = "directory" },
+        { name = "..", path = "..", kind = "directory" },
+        { name = ".hidden", path = ".hidden", kind = "file" },
+    })
+    equal(assert(filesystem.find_path_candidates("..", base, { kind = "directory" })), {
+        { name = "..", path = "..", kind = "directory" },
+    })
+    local directory = windows and "sub\\" or "sub/"
+    equal(assert(filesystem.find_path_candidates(directory .. ".", base, { kind = "directory" })), {
+        { name = ".", path = directory .. ".", kind = "directory" },
+        { name = "..", path = directory .. "..", kind = "directory" },
+    })
+    equal(assert(filesystem.find_path_candidates(".", base, { kind = "file" })), {
+        { name = ".hidden", path = ".hidden", kind = "file" },
+    })
     equal(#assert(filesystem.find_path_candidates("M", base)), windows and 1 or 0)
     equal(#assert(filesystem.find_path_candidates("missing/", base)), 0)
     equal(#assert(filesystem.find_path_candidates("sub/", base)), 0)
